@@ -84,7 +84,9 @@ response starts immediately.
 
 `model` may be a plain object or a factory that receives the request context
 and returns the data object, which makes it easy to derive values from dynamic
-segments:
+segments. The factory may also be `async` (returning a `Promise`) — for
+example, when data is fetched from an external API. The engine awaits the
+result before rendering the template.
 
 ```javascript
 "/articles/:slug": {
@@ -93,6 +95,29 @@ segments:
     "slug": params.slug,
     "title": params.slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
   })
+}
+```
+
+### Object with `stream` (page composition, streaming, async models supported)
+
+An object with `stream: true` and a `chunks` array renders and writes each
+chunk sequentially using `Transfer-Encoding: chunked` (like PHP `flush`),
+instead of waiting for the whole page to be built. A chunk may carry its own
+`delay` (milliseconds) applied before it is written, which is useful for
+demonstrating sequential streaming. The first chunk has no delay so the
+response starts immediately.
+
+`model` in a streaming chunk may also be an async factory, and the engine
+awaits it before writing the chunk.
+
+```javascript
+"/composed-stream": {
+  "stream": true,
+  "chunks": [
+    { "target": "public/header.html", "model": { "title": "Streaming" } },
+    { "target": "public/greetings.html", "delay": 1000 },
+    { "target": "public/footer.html", "model": { "year": 2026 }, "delay": 2000 }
+  ]
 }
 ```
 
@@ -110,6 +135,8 @@ destructurable, so a callback can take only what it needs.
   "model": { "name": params.name, "lang": query.lang || "en" }
 })
 ```
+
+## Dynamic routes
 
 ## Dynamic routes
 
@@ -194,6 +221,7 @@ Then open <http://localhost:7171/>. Try these paths:
 - `/articles/hello-world` — dynamic route rendered from `[slug].html`
 - `/composed` — page composed from header + greetings + news items + footer chunks
 - `/composed-stream` — same composition streamed sequentially with per-chunk `delay`
+- `/streaming-async` — streaming composition with async `model` factories
 - `/factory/hello?lang=id` — route value as a callback using params and query
 - `/data.json` — static JSON file
 - `/missing-route` — fallback `custom-404.html` (custom fallback)
@@ -307,10 +335,10 @@ await createStaticFromRoutes(routes, ["/", "/articles/hello-world", "/composed"]
 ### How routes are resolved
 
 - **String target** — the file is read and written as-is.
-- **Object with `target` and `model`** — the template is rendered with the model data.
+- **Object with `target` and `model`** — the template is rendered with the model data. `model` may be an async factory; `createStaticFromRoutes` awaits the result.
 - **Array (composed)** — all chunks are rendered and concatenated into one file.
-- **Object with `stream` and `chunks`** — all chunks are rendered and concatenated (streaming is ignored during static generation).
-- **Factory/callback** — invoked with a synthetic context (`{ params, query: {}, pathname }`) and the result is resolved the same way.
+- **Object with `stream` and `chunks`** — all chunks are rendered and concatenated (streaming is ignored during static generation). Chunk `model` factories may be async and are awaited.
+- **Factory/callback** — invoked with a synthetic context (`{ params, query: {}, pathname }`) and the result is resolved the same way. The factory may return a Promise.
 
 ### Output path mapping
 
@@ -322,6 +350,8 @@ URL paths are mapped to file paths by stripping the leading `/` and appending `.
 | `/articles` | `dist/articles.html` |
 | `/articles/hello-world` | `dist/articles/hello-world.html` |
 | `/composed` | `dist/composed.html` |
+| `/composed-stream` | `dist/composed-stream.html` |
+| `/streaming-async` | `dist/streaming-async.html` |
 
 ## Source documentation
 

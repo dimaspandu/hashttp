@@ -22,8 +22,8 @@ const contentType = (file) =>
 
 // Resolve a model definition into a plain data object.
 // A model may be a literal object or a factory that receives the request context.
-export function resolveModel(model, ctx) {
-  if (typeof model === "function") return model(ctx);
+export async function resolveModel(model, ctx) {
+  if (typeof model === "function") return await model(ctx);
   return model || {};
 }
 
@@ -39,7 +39,7 @@ export function renderTemplate(content, data) {
 // File contents are memoized in `fileCache` to avoid repeated disk reads.
 export async function renderEntry(entry, ctx, baseDir) {
   const target = typeof entry === "string" ? entry : entry.target;
-  const data = typeof entry === "string" ? {} : resolveModel(entry.model, ctx);
+  const data = typeof entry === "string" ? {} : await resolveModel(entry.model, ctx);
   const filePath = path.join(baseDir, target);
 
   let content = fileCache.get(filePath);

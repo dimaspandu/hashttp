@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.7.0] - 2026-08-18
+### Added
+- Async `model` and route-value factory support: `resolveModel` and `renderEntry`
+  now await `async` factories, enabling dynamic data fetching before template
+  rendering.
+- `/streaming-async` demo route showcasing sequential streaming with async
+  `model` factories that simulate data fetching delays.
+- `demo/public/index.html` link to `/streaming-async`.
+
+### Changed
+- `demo/README.md` and root `README.md` updated to document async model
+  factories and the new streaming-async route.
+- `createStaticFromRoutes` awaits async model factories during static generation.
+
 ## [1.6.0] - 2026-08-01
 ### Added
 - File content memoization in `renderEntry`: file contents are cached in an

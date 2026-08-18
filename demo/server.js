@@ -62,6 +62,43 @@ const routes = {
       },
     ],
   },
+  // Streaming mode with async model factories: each chunk's async work runs
+  // sequentially (the for-loop awaits each chunk before the next one starts).
+  // Hit this route and watch the server console: the log timestamps prove that
+  // chunk N only begins after chunk N-1 has finished.
+  "/streaming-async": {
+    stream: true,
+    chunks: [
+      {
+        target: "public/header.html",
+        model: async () => {
+          const t = Date.now();
+          console.log(`[stream] chunk 0 start @ ${t}`);
+          return { title: "Streaming Async" };
+        },
+      },
+      {
+        target: "public/greetings.html",
+        delay: 500,
+        model: async () => {
+          const t = Date.now();
+          console.log(`[stream] chunk 1 start @ ${t}`);
+          await new Promise((r) => setTimeout(r, 1000));
+          return { greeting: "Fetched after 1s" };
+        },
+      },
+      {
+        target: "public/footer.html",
+        delay: 500,
+        model: async () => {
+          const t = Date.now();
+          console.log(`[stream] chunk 2 start @ ${t}`);
+          await new Promise((r) => setTimeout(r, 1500));
+          return { year: new Date().getFullYear() };
+        },
+      },
+    ],
+  },
   // Route value as a factory/callback: invoked with the request context
   // ({ params, query, pathname }) and must return the real route shape
   // (string, object, or composed). Useful for deriving the target or model

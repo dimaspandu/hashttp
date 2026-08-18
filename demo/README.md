@@ -34,6 +34,7 @@ demo/dist/
 │   └── hello-world.html
 ├── composed.html
 ├── composed-stream.html
+├── streaming-async.html
 └── factory/
     └── anything.html
 ```
@@ -124,7 +125,40 @@ before it is written.
 }
 ```
 
-### 5. Route value as a factory/callback
+### 5. Streaming composed page with async model
+
+An object with `stream: true` and a `chunks` array writes each chunk
+sequentially using `Transfer-Encoding: chunked`. The `model` property of
+each chunk can be an **async factory** that returns a `Promise` — for
+example, after fetching data from an external API. The engine awaits each
+chunk's model before writing it, so chunks are still sent in order.
+
+```javascript
+"/streaming-async": {
+  stream: true,
+  chunks: [
+    {
+      target: "public/header.html",
+      model: async () => ({ title: "Streaming Async" })
+    },
+    {
+      target: "public/greetings.html",
+      delay: 500,
+      model: async () => {
+        const res = await fetch("https://api.example.com/data");
+        const data = await res.json();
+        return { greeting: data.message };
+      }
+    },
+    {
+      target: "public/footer.html",
+      model: async () => ({ year: new Date().getFullYear() })
+    }
+  ]
+}
+```
+
+### 6. Route value as a factory/callback
 
 A route value may be a function. It is invoked with the request context
 and must return the real route value (a string, an object with
@@ -304,6 +338,7 @@ Then try these paths in your browser:
 - <http://localhost:7171/articles/hello-world> — dynamic route from `[slug].html`
 - <http://localhost:7171/composed> — page composed from header + greetings + footer (concat)
 - <http://localhost:7171/composed-stream> — same composition streamed sequentially with per-chunk `delay`
+- <http://localhost:7171/streaming-async> — streaming composition with async `model` factories
 - <http://localhost:7171/factory/hello?lang=id> — route value as a callback using params and query
 - <http://localhost:7171/data.json> — static JSON file
 - <http://localhost:7171/missing-route> — fallback `404.html` (or custom fallback if configured)
