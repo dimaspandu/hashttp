@@ -172,7 +172,25 @@ model needs to be derived at request time.
 })
 ```
 
-### 6. Static JSON / assets
+### 7. Async route callback
+
+A route-value factory may also be `async`. It is invoked with the request
+context and can perform async work (for example, fetching data from an
+external API) before returning the real route value. The engine awaits the
+result before proceeding.
+
+```javascript
+"/async-fetch/:id": async ({ params }) => {
+  const res = await fetch(`https://jsonplaceholder.typicode.com/todos/${params.id}`);
+  const todo = await res.json();
+  return {
+    target: "public/todo.html",
+    model: { title: `Todo #${todo.id}`, completed: todo.completed ? "Yes" : "No" }
+  };
+}
+```
+
+### 8. Static JSON / assets
 
 Any file under the public directory is served as-is with the correct MIME
 type:
@@ -182,7 +200,7 @@ GET /data.json  →  serves demo/public/data.json
 GET /style.css  →  serves demo/public/style.css
 ```
 
-### 7. 404 fallback
+### 9. 404 fallback
 
 When no route matches and no static file is found, `404.html` is served
 with a `404` status.
@@ -316,6 +334,7 @@ demo/
     ├── style.css        # static CSS
     ├── data.json        # static JSON
     ├── factory.html     # template for the factory route
+    ├── todo.html        # template for async fetch route
     ├── header.html      # composed chunk ({{title}})
     ├── footer.html      # composed chunk ({{year}})
     ├── greetings.html   # composed chunk
@@ -340,5 +359,6 @@ Then try these paths in your browser:
 - <http://localhost:7171/composed-stream> — same composition streamed sequentially with per-chunk `delay`
 - <http://localhost:7171/streaming-async> — streaming composition with async `model` factories
 - <http://localhost:7171/factory/hello?lang=id> — route value as a callback using params and query
+- <http://localhost:7171/async-fetch/1> — async route callback fetching external data
 - <http://localhost:7171/data.json> — static JSON file
 - <http://localhost:7171/missing-route> — fallback `404.html` (or custom fallback if configured)

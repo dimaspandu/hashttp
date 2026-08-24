@@ -99,6 +99,15 @@ const routes = {
       },
     ],
   },
+  // Async route callback: fetch data before resolving target/model
+  "/async-fetch/:id": async ({ params }) => {
+    const res = await fetch(`https://jsonplaceholder.typicode.com/todos/${params.id}`);
+    const todo = await res.json();
+    return {
+      target: "public/todo.html",
+      model: { title: `Todo #${todo.id}`, completed: todo.completed ? "Yes" : "No" },
+    };
+  },
   // Route value as a factory/callback: invoked with the request context
   // ({ params, query, pathname }) and must return the real route shape
   // (string, object, or composed). Useful for deriving the target or model

@@ -130,7 +130,7 @@ export function createServerFromRoutes(routes, options = {}) {
       // or composed shape) before serving.
       const routeValue =
         typeof match.value === "function"
-          ? match.value(ctx)
+          ? await match.value(ctx)
           : match.value;
 
       // 2a. Composed response. A route value can be:

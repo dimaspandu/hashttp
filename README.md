@@ -136,7 +136,23 @@ destructurable, so a callback can take only what it needs.
 })
 ```
 
-## Dynamic routes
+### Async route callback
+
+A route-value factory may also be `async`. It is invoked with the request
+context (`{ params, query, pathname }`) and can perform async work (for
+example, fetching data from an external API) before returning the real route
+value. The engine awaits the result before proceeding.
+
+```javascript
+"/async-fetch/:id": async ({ params }) => {
+  const res = await fetch(`https://api.example.com/items/${params.id}`);
+  const item = await res.json();
+  return {
+    "target": "public/item.html",
+    "model": { "title": item.name, "description": item.desc }
+  };
+}
+```
 
 ## Dynamic routes
 
@@ -175,6 +191,7 @@ hashttp/
 │   │   ├── style.css       # static asset
 │   │   ├── data.json       # static JSON
 │   │   ├── factory.html    # template for the factory route
+│   │   ├── todo.html       # template for async fetch route
 │   │   ├── header.html     # composed chunk ({{title}})
 │   │   ├── footer.html     # composed chunk ({{year}})
 │   │   ├── greetings.html  # composed chunk
@@ -223,6 +240,7 @@ Then open <http://localhost:7171/>. Try these paths:
 - `/composed-stream` — same composition streamed sequentially with per-chunk `delay`
 - `/streaming-async` — streaming composition with async `model` factories
 - `/factory/hello?lang=id` — route value as a callback using params and query
+- `/async-fetch/1` — async route callback fetching external data
 - `/data.json` — static JSON file
 - `/missing-route` — fallback `custom-404.html` (custom fallback)
 

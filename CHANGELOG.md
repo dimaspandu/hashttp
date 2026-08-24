@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.8.0] - 2026-08-24
+### Added
+- Async route-value callback support: `createServerFromRoutes` now awaits
+  async route-value factories, enabling `fetch` and other async operations
+  before resolving `target` and `model`.
+- `/async-fetch/:id` demo route fetching from JSONPlaceholder and rendering
+  `demo/public/todo.html`.
+- `demo/public/todo.html` template for the async fetch demo.
+- `demo/public/index.html` links to `/async-fetch/1`, `/async-fetch/5`, and
+  `/async-fetch/10`.
+
+### Changed
+- Root `README.md` documents async route-value callbacks with example and
+  output-path mapping.
+- `demo/README.md` documents the async fetch route and adds the template to
+  the project structure.
+
 ## [1.7.0] - 2026-08-18
 ### Added
 - Async `model` and route-value factory support: `resolveModel` and `renderEntry`
