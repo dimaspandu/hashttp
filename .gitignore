@@ -1,3 +1,14 @@
 node_modules/
 dist/
 demo/dist/
+
+# AI agents / editors
+.kilo/
+.kilocode/
+.opencode/
+.claude/
+.cursor/
+.aider*
+.continue/
+.agents/
+.worktrees/
