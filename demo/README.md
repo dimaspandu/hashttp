@@ -190,20 +190,111 @@ result before proceeding.
 }
 ```
 
-### 8. Static JSON / assets
+### 8. Static files / assets
 
 Any file under the public directory is served as-is with the correct MIME
-type:
+type, as long as no route claims the same path first (see section 10):
 
 ```
-GET /data.json  →  serves demo/public/data.json
 GET /style.css  →  serves demo/public/style.css
+GET /404.html   →  serves demo/public/404.html
 ```
 
 ### 9. 404 fallback
 
 When no route matches and no static file is found, `404.html` is served
 with a `404` status.
+
+### 10. Transform (manipulating the file that is sent back)
+
+An entry may declare a `transform`: an extra layer between reading the file and
+sending the response. The target is read and rendered exactly as usual, and only
+then does the transform get to change the content. The file on disk is never
+modified.
+
+A transform is called as `(content, ctx, meta)`:
+
+- `content` — the file content after `{{ key }}` substitution,
+- `ctx` — the request context (`{ params, query, pathname }`),
+- `meta` — info about the source file (`{ target, ext, contentType }`).
+
+It must return a `string` or a `Buffer`, and it may be `async`. Transforms are
+declared in the `transforms` option and referenced by name, so the route map
+stays flat. An inline function also works.
+
+```javascript
+const transforms = {
+  "pretty-json": (content) => JSON.stringify(JSON.parse(content), null, 2),
+
+  "minify-css": (content) =>
+    content
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\s*([{}:;,])\s*/g, "$1")
+      .replace(/;}/g, "}")
+      .replace(/\s+/g, " ")
+      .trim(),
+
+  "greet-plain-text": async (content, { params }) => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const text = content.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    return `Hello, ${params.name}!\n\n${text}\n`;
+  },
+};
+```
+
+Three routes use them:
+
+```javascript
+// `demo/public/data.json` also exists as a static file, so this route only
+// wins because the server is started with `precedence: "routes"`.
+"/data.json": {
+  target: "public/data.json",
+  transform: "pretty-json",
+},
+
+// The same stylesheet under a different name, minified on the fly.
+"/style.min.css": {
+  target: "public/style.css",
+  transform: "minify-css",
+  type: "text/css",
+},
+
+// An HTML chunk served as plain text. `type` overrides the content type that
+// would otherwise be derived from the `.html` target.
+"/hello/:name": {
+  target: "public/greetings.html",
+  transform: "greet-plain-text",
+  type: "text/plain; charset=utf-8",
+},
+```
+
+Try it: `/data.json` returns indented JSON even though the file on disk is a
+single line, and `/style.min.css` returns one long line even though
+`demo/public/style.css` is indented. `/style.css` is still served untouched,
+because no route claims it.
+
+### 11. `precedence` (routes before static files)
+
+By default the static folder is checked first, so a route whose path also
+exists as a file in `publicDir` never runs. `precedence: "routes"` swaps the
+order:
+
+```javascript
+createServerFromRoutes(routes, {
+  baseDir: demoDir,
+  fallback: "custom-404.html",
+  precedence: "routes",
+  transforms,
+});
+```
+
+Static serving is not disabled: if no route matches, the static folder is still
+checked before the 404 fallback. That is why `/style.css`, `/404.html`, and
+every other existing file keep working in this demo.
+
+`precedence` is per-server, not per-route. A route that is not shadowed by a
+static file — such as `/style.min.css` — works with the default
+`precedence: "static"` too.
 
 ## Options
 
@@ -213,10 +304,12 @@ configuration:
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `baseDir` | `string` | `process.cwd()` | Base directory used to resolve all file paths (route targets, static files, 404 page). All relative paths in routes and options are resolved relative to `baseDir`. |
-| `publicDir` | `string` | `<baseDir>/public` | Directory that holds static files (HTML, CSS, JS, JSON, images …). Existing files here are served directly before the route matcher is consulted. |
+| `publicDir` | `string` | `<baseDir>/public` | Directory that holds static files (HTML, CSS, JS, JSON, images …). Existing files here are served directly, before or after the route matcher depending on `precedence`. |
 | `port` | `number` | `7171` | Port the HTTP server listens on. |
 | `host` | `string` | `"localhost"` | Host the HTTP server binds to. |
 | `fallback` | `string` | `"404.html"` | File served when no route or static file matches. Resolved relative to `publicDir`. |
+| `precedence` | `"static" \| "routes"` | `"static"` | Which resolver runs first. Both always run, so nothing becomes unreachable. The demo uses `"routes"`. |
+| `transforms` | `Object<string, Function>` | `{}` | Named transforms that route entries reference via `transform`. |
 
 ### Example with all options
 
@@ -226,7 +319,9 @@ createServerFromRoutes(routes, {
   publicDir: path.join(import.meta.dirname, "public"),
   port: 3000,
   host: "0.0.0.0",
-  fallback: "custom-404.html"
+  fallback: "custom-404.html",
+  precedence: "routes",
+  transforms
 });
 ```
 
@@ -331,13 +426,13 @@ demo/
     ├── index.html       # route "/"
     ├── 404.html         # fallback page
     ├── custom-404.html  # custom fallback used in demo/server.js
-    ├── style.css        # static CSS
-    ├── data.json        # static JSON
+    ├── style.css        # static CSS, also minified by /style.min.css
+    ├── data.json        # static JSON, reshaped by /data.json
     ├── factory.html     # template for the factory route
     ├── todo.html        # template for async fetch route
     ├── header.html      # composed chunk ({{title}})
     ├── footer.html      # composed chunk ({{year}})
-    ├── greetings.html   # composed chunk
+    ├── greetings.html   # composed chunk, also served as text by /hello/:name
     ├── section-item.html  # composed chunk ({{content}})
     └── articles/
         ├── index.html   # route "/articles" ({{title}})
@@ -360,5 +455,8 @@ Then try these paths in your browser:
 - <http://localhost:7171/streaming-async> — streaming composition with async `model` factories
 - <http://localhost:7171/factory/hello?lang=id> — route value as a callback using params and query
 - <http://localhost:7171/async-fetch/1> — async route callback fetching external data
-- <http://localhost:7171/data.json> — static JSON file
+- <http://localhost:7171/data.json> — the JSON file, reformatted by a transform
+- <http://localhost:7171/style.css> — the stylesheet, served as-is
+- <http://localhost:7171/style.min.css> — the same stylesheet, minified by a transform
+- <http://localhost:7171/hello/hashttp> — an HTML chunk turned into plain text by a transform
 - <http://localhost:7171/missing-route> — fallback `404.html` (or custom fallback if configured)

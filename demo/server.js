@@ -9,6 +9,38 @@ const news = [
   "Fusce pulvinar pulvinar elit vel egestas. Suspendisse potenti. Morbi quis dolor erat. Morbi nec turpis quis justo faucibus fringilla. Maecenas porta ante at orci varius sodales.",
 ];
 
+// Transforms receive `(content, ctx, meta)`: the file content after `{{ key }}`
+// substitution, the request context, and info about the source file. Each one
+// returns the content that is actually sent, so the file on disk is never
+// modified. Transforms are registered here and referenced by name in `routes`,
+// which keeps the route map flat. They may be async and may read `ctx.params`
+// or `ctx.query`, just like a `model` factory.
+const transforms = {
+  // Reformat the raw JSON file with indentation. The demo page fetches this
+  // file and re-serializes it in the browser, so only the bytes on the wire
+  // change, not what the page shows.
+  "pretty-json": (content) => JSON.stringify(JSON.parse(content), null, 2),
+
+  // Strip comments and collapse the formatting of the original CSS file.
+  // Deliberately naive, just enough to show the idea.
+  "minify-css": (content) =>
+    content
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\s*([{}:;,])\s*/g, "$1")
+      .replace(/;}/g, "}")
+      .replace(/\s+/g, " ")
+      .trim(),
+
+  // Turn an HTML chunk into a plain-text greeting. Shows an async transform
+  // that uses route params, plus a `type` override so the `.html` target is
+  // served as text.
+  "greet-plain-text": async (content, { params }) => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const text = content.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    return `Hello, ${params.name}!\n\n${text}\n`;
+  },
+};
+
 const routes = {
   "/": "public/index.html",
   "/articles": {
@@ -119,6 +151,40 @@ const routes = {
       lang: query.lang || "en",
     },
   }),
+
+  // `transform` rewrites the file content on its way out. The target is read
+  // and rendered as usual; only then does the transform get to change it.
+  //
+  // `/data.json` is also a real file in demo/public, so this route only wins
+  // because the server is started with `precedence: "routes"` below. Without
+  // that option the static file would be served untouched.
+  "/data.json": {
+    target: "public/data.json",
+    transform: "pretty-json",
+  },
+  // Serve the same stylesheet under a new name, minified on the fly.
+  "/style.min.css": {
+    target: "public/style.css",
+    transform: "minify-css",
+    type: "text/css",
+  },
+  // Serve an HTML chunk as plain text, with the name taken from the route.
+  // Note the route is `/hello/:name` and not `/hello/:name.txt`: a segment
+  // starting with `:` is a parameter, so `:name.txt` would be captured under
+  // the parameter name "name.txt". The `.txt` behaviour comes from `type`.
+  "/hello/:name": {
+    target: "public/greetings.html",
+    transform: "greet-plain-text",
+    type: "text/plain; charset=utf-8",
+  },
 };
 
-createServerFromRoutes(routes, { baseDir: demoDir, fallback: "custom-404.html" });
+createServerFromRoutes(routes, {
+  baseDir: demoDir,
+  fallback: "custom-404.html",
+  // Consult the route table before the static folder, so a route can transform
+  // a file that also exists in demo/public. The static folder still runs second,
+  // so `/style.css` and every other existing file keep working.
+  precedence: "routes",
+  transforms,
+});

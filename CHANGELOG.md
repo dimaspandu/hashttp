@@ -2,6 +2,49 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.9.0] - 2026-09-30
+### Added
+- `test/` suite for the hashttp engine, run with `npm test`:
+  - `test/hashttp.test.js` — unit tests for `renderTemplate`, `resolveModel`,
+    `resolveTransform`, `applyTransform`, and `renderEntry`.
+  - `test/server.test.js` — integration tests that boot the engine on an
+    ephemeral port and assert over real requests: static/route precedence, the
+    404 fallback, transforms, `type`/`headers`, composed and streaming routes,
+    and 500 responses.
+  - `test/static.test.js` — `createStaticFromRoutes` writing to a temporary
+    directory, including async factories, transforms, and `extension`.
+  - `test/fixtures/` — templates and static files used by the tests.
+- Optional `transform` layer on route entries: a function that receives
+  `(content, ctx, meta)` and returns the content actually sent, letting a route
+  rewrite the file it serves without touching the file on disk. Applies to
+  `{ target, … }` entries and to composed chunks.
+- New `transforms` option on `createServerFromRoutes` and
+  `createStaticFromRoutes`: a registry of named transforms that route entries
+  reference by name, keeping the route map flat. Transforms may be async and may
+  read `ctx.params` / `ctx.query`.
+- New `precedence` option (`"static" | "routes"`, default `"static"`) on
+  `createServerFromRoutes`. It only decides which resolver runs first — static
+  serving still runs second — so a route can take over a path that is also a real
+  file in `publicDir`.
+- Per-entry `type` and `headers` overrides for the response head.
+- `demo/server.js` demos: `/data.json` (reformatted JSON, and a `precedence`
+  example), `/style.min.css` (minified stylesheet), and `/hello/:name` (HTML
+  chunk served as plain text by an async transform that reads route params).
+- `demo/public/index.html` links the three transform routes and `/style.css`.
+
+### Changed
+- `.gitignore` now ignores local AI agent and editor directories (`.kilo/`,
+  `.opencode/`, `.claude/`, `.cursor/`, and friends).
+- `npm test` now runs the hashttp suite (`node --test test/*.test.js`). It
+  previously pointed at `test/matcher.test.js`, which was deleted in `2903ef5`
+  when the matcher moved to `libs/roution`, so the script had been failing.
+- `createServerFromRoutes` now answers with a `500` response when resolving a
+  route throws, instead of leaving the request open.
+- `createStaticFromRoutes` awaits async route-value factories, and accepts
+  `transforms` plus a new `extension` option (default `".html"`).
+- Root `README.md`, `src/README.md`, and `demo/README.md` document transforms,
+  `precedence`, `type`/`headers`, the new options, and the test suite.
+
 ## [1.8.0] - 2026-08-24
 ### Added
 - Async route-value callback support: `createServerFromRoutes` now awaits

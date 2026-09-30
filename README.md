@@ -28,6 +28,11 @@ The demo server (`demo/server.js`) resolves each request in three steps:
 3. **Fallback** — If nothing matches, `demo/public/404.html` is served with a
    `404` status.
 
+Steps 1 and 2 are both always available. The `precedence` option decides which
+one is consulted first, so a route can take over a path that is also a real
+file in `demo/public` without disabling static serving for everything else. The
+demo server uses `precedence: "routes"`.
+
 ## Route definitions
 
 Routes are a flat object of patterns to values. The matcher values used by the
@@ -154,6 +159,59 @@ value. The engine awaits the result before proceeding.
 }
 ```
 
+### Object with `transform` (content rewriting)
+
+An entry may add a `transform`, an optional extra layer that receives the file
+content and returns what is actually sent. The file on disk is never modified.
+The transform runs after `{{ key }}` substitution and receives
+`(content, ctx, meta)`, where `ctx` is the request context
+(`{ params, query, pathname }`) and `meta` describes the source file
+(`{ target, ext, contentType }`). It must return a `string` or a `Buffer` and
+may be async.
+
+```javascript
+const transforms = {
+  // Strip comments and collapse the formatting of a CSS file.
+  "minify-css": (content) =>
+    content.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").trim(),
+
+  // Turn an HTML chunk into plain text, using a route param.
+  "greet-plain-text": async (content, { params }) =>
+    `Hello, ${params.name}!\n\n${content.replace(/<[^>]+>/g, " ").trim()}\n`,
+};
+
+const routes = {
+  // `transform` may be a registered name...
+  "/style.min.css": {
+    "target": "public/style.css",
+    "transform": "minify-css",
+    "type": "text/css"
+  },
+  // ...or an inline function.
+  "/hello/:name": {
+    "target": "public/greetings.html",
+    "transform": (content, ctx) => content.toUpperCase(),
+    "type": "text/plain; charset=utf-8"
+  }
+};
+
+createServerFromRoutes(routes, { baseDir: import.meta.dirname, transforms });
+```
+
+Notes:
+
+- A `transform` only applies to entries shaped like `{ target, … }`, including
+  composed chunks. A plain string target is still streamed straight from disk,
+  because the engine never holds its content in memory.
+- The response head is written before composed chunks are rendered, so `type`
+  and `headers` are only read from the first chunk.
+- Named transforms keep the route map flat. An unregistered name throws, and any
+  error while resolving a route is answered with a `500` response.
+- Because the content is rewritten in memory, a route with a `transform` buffers
+  its file instead of streaming it.
+- For a route to rewrite a file that is *also* a static file, start the server
+  with `precedence: "routes"`.
+
 ## Dynamic routes
 
 Use `:name` placeholders (for example `:slug`). Captured values are available as
@@ -200,6 +258,11 @@ hashttp/
 │   │       ├── index.html   # route "/articles" ({{title}})
 │   │       └── [slug].html  # route "/articles/:slug" ({{slug}}, {{title}})
 │   └── dist/                # generated static output (gitignored)
+├── test/
+│   ├── hashttp.test.js      # unit tests for the pure helpers
+│   ├── server.test.js       # integration tests over real HTTP requests
+│   ├── static.test.js       # tests for createStaticFromRoutes
+│   └── fixtures/            # templates and static files used by the tests
 ├── package.json
 ├── .gitignore
 ├── README.md
@@ -241,8 +304,33 @@ Then open <http://localhost:7171/>. Try these paths:
 - `/streaming-async` — streaming composition with async `model` factories
 - `/factory/hello?lang=id` — route value as a callback using params and query
 - `/async-fetch/1` — async route callback fetching external data
-- `/data.json` — static JSON file
+- `/data.json` — the JSON file, reformatted by a transform
+- `/style.min.css` — the same stylesheet, minified by a transform
+- `/hello/hashttp` — an HTML chunk turned into plain text by a transform
 - `/missing-route` — fallback `custom-404.html` (custom fallback)
+
+## Tests
+
+The engine is covered by `node:test`, using the built-in runner and no test
+dependencies:
+
+```bash
+npm test
+# or
+node --test test/*.test.js
+```
+
+| File | What it covers |
+|---|---|
+| `test/hashttp.test.js` | Pure helpers: `renderTemplate`, `resolveModel`, `resolveTransform`, `applyTransform`, `renderEntry`. No server involved. |
+| `test/server.test.js` | `createServerFromRoutes` over real HTTP requests on an ephemeral port: static vs. route precedence, the 404 fallback, transforms, `type`/`headers`, composed and streaming routes, and 500 responses. |
+| `test/static.test.js` | `createStaticFromRoutes` writing to a temporary directory, including async factories, transforms, and the custom `extension`. |
+
+`libs/roution` is a vendored copy of a separate project and is tested in its own
+repository, so it is not part of `npm test` here.
+
+The demo in `demo/` doubles as manual QA and as living documentation of every
+response shape. The tests cover what the demo cannot: they fail on their own.
 
 ## The roution matcher
 
@@ -302,6 +390,8 @@ configuration:
 | `port` | `number` | `7171` | Port the HTTP server listens on. |
 | `host` | `string` | `"localhost"` | Host the HTTP server binds to. |
 | `fallback` | `string` | `"404.html"` | File served when no route or static file matches. Resolved relative to `publicDir`. |
+| `precedence` | `"static" \| "routes"` | `"static"` | Which resolver runs first. Both always run; this only decides who goes first, so `"routes"` lets a route take over a path that also exists in `publicDir`. |
+| `transforms` | `Object<string, Function>` | `{}` | Named transforms that route entries reference via `transform`. |
 
 ### Custom fallback
 
@@ -348,7 +438,9 @@ await createStaticFromRoutes(routes, ["/", "/articles/hello-world", "/composed"]
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `baseDir` | `string` | `process.cwd()` | Base directory for resolving file paths. |
-| `outputDir` | `string` | "dist" | Output directory for generated HTML files. |
+| `outputDir` | `string` | "dist" | Output directory for generated files. |
+| `transforms` | `Object<string, Function>` | `{}` | Named transforms that route entries reference via `transform`. |
+| `extension` | `string` | `".html"` | Extension used for the generated files. |
 
 ### How routes are resolved
 
@@ -357,6 +449,10 @@ await createStaticFromRoutes(routes, ["/", "/articles/hello-world", "/composed"]
 - **Array (composed)** — all chunks are rendered and concatenated into one file.
 - **Object with `stream` and `chunks`** — all chunks are rendered and concatenated (streaming is ignored during static generation). Chunk `model` factories may be async and are awaited.
 - **Factory/callback** — invoked with a synthetic context (`{ params, query: {}, pathname }`) and the result is resolved the same way. The factory may return a Promise.
+
+Any `transform` on an entry is applied here too, using the same
+`options.transforms` registry, so a build and a dev server can share one set of
+transform definitions.
 
 ### Output path mapping
 
@@ -383,4 +479,6 @@ engine, its exports, architecture, and design principles.
 - **Modular** — the matcher is isolated and unit-tested on its own.
 - **Flat config** — routes are a simple, serializable object.
 - **Auto content-type** — MIME type is detected from the file extension.
-- **Static first** — existing files win; routing is the fallback.
+- **Static first** — existing files win; routing is the fallback. Use
+  `precedence: "routes"` when a route must take over a path that is also a
+  static file.

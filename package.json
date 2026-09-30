@@ -5,7 +5,7 @@
   "type": "module",
   "main": "src/index.js",
   "scripts": {
-    "test": "node test/matcher.test.js",
+    "test": "node --test test/*.test.js",
     "demo": "node demo/server.js",
     "build": "node demo/build.js"
   },
