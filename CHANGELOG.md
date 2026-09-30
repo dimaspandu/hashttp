@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.9.1] - 2026-09-30
+### Changed
+- `package.json` version is now `1.9.1`, so the published package version and
+  the release tags agree. It had been left at `0.1.0` since the initial commit,
+  while the tags advanced to `v1.9.0`. No code changes in this release.
+
 ## [1.9.0] - 2026-09-30
 ### Added
 - `test/` suite for the hashttp engine, run with `npm test`:
