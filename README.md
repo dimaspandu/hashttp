@@ -3,15 +3,104 @@
 Hashttp is a minimal, dependency-free routing engine that maps request paths to
 files and templates. It is well suited for SEO-friendly static sites, vanilla
 websites with dynamic routes, and small SPAs. The matching core is
-[`roution`](libs/roution/README.md), a tiny route-resolution engine with zero
+[`roution`](libs/roution/js/README.md), a tiny route-resolution engine with zero
 runtime dependencies.
 
 This repository contains three parts:
 
 - `src/hashttp.js` — the hashttp serving engine (HTTP server, static serving,
   templating, and the 404 fallback).
-- `libs/roution` — the reusable route-resolution library (`createMatcher`).
+- `libs/roution` — the reusable route-resolution library (`createMatcher`), kept
+  as a git submodule so it is pinned to an exact upstream commit instead of
+  being copied into this repository.
 - `demo/` — a minimal example with `server.js` (dev server) and `build.js` (static generation).
+
+## Setup (first clone)
+
+`libs/roution` is a git submodule, so a plain `git clone` checks out only this
+repository. Use `--recurse-submodules` to pull the matcher in the same step:
+
+```bash
+git clone --recurse-submodules https://github.com/dimaspandu/hashttp.git
+cd hashttp
+npm test
+```
+
+If you already cloned without that flag, initialise the submodule with git:
+
+```bash
+git submodule update --init --recursive
+```
+
+**There is nothing to install.** This project has zero runtime and dev
+dependencies, so `npm install` is not required and is deliberately not part of
+the setup. It would also write an unwanted `package-lock.json` into a repository
+that tracks none. Plain git commands above are the intended path.
+
+A `prepare` script (`git submodule update --init --recursive`) exists in
+`package.json` as a safety net so the submodule is present if anyone runs an npm
+install or `npm publish` anyway. You do not need to invoke it yourself.
+
+Verify the pinned commit with:
+
+```bash
+git submodule status
+# 990e7189cc844a34b6b5dfa6ccd4e1dd5b54b5a9 libs/roution (1.0.2-9-g990e718)
+git -C libs/roution describe --tags
+# 1.0.5
+```
+
+The `990e718` commit is the one that matters — it is what this repository
+pins. Note that the trailing label in `git submodule status` comes from
+`git describe` without `--tags`; roution's tags are lightweight, so it falls
+back to the nearest annotated tag and reports `1.0.2-9-g990e718`. Use
+`git -C libs/roution describe --tags` to see the real pin, `1.0.5`.
+
+Without the submodule checked out, `npm test`, `npm run build`, and `npm run
+demo` fail with `Cannot find module` for `libs/roution/js/src/roution.js`.
+
+To move to a newer roution release, update the pinned commit in place:
+
+```bash
+git -C libs/roution fetch --tags
+git -C libs/roution checkout 1.0.6   # or any tag / commit
+git add libs/roution
+```
+
+Do not edit files inside `libs/roution` — the submodule working tree is
+discarded on the next `git submodule update`. Changes belong upstream in
+<https://github.com/dimaspandu/roution>.
+
+### Path mapping from v1
+
+`roution` used to be a plain copy of files committed into this repository at
+`libs/roution`. It is now a submodule pinned to upstream tag `1.0.5`. Upstream
+restructured into a multi-language monorepo, so the JavaScript implementation
+moved under `js/`:
+
+| Before (v1, vendored copy) | After (v2, submodule) |
+|---|---|
+| `libs/roution/src/roution.js` | `libs/roution/js/src/roution.js` |
+| `libs/roution/src/compile.js` | `libs/roution/js/src/compile.js` |
+| `libs/roution/src/normalize.js` | `libs/roution/js/src/normalize.js` |
+| `libs/roution/src/pattern.js` | `libs/roution/js/src/pattern.js` |
+| `libs/roution/src/strategy.js` | `libs/roution/js/src/strategy.js` |
+| `libs/roution/src/strategies/regex.js` | `libs/roution/js/src/strategies/regex.js` |
+| `libs/roution/src/strategies/trie.js` | `libs/roution/js/src/strategies/trie.js` |
+| `libs/roution/tests/` | `libs/roution/js/tests/` |
+| `libs/roution/demo/index.js` | `libs/roution/js/demo/index.js` |
+| `libs/roution/README.md` | `libs/roution/js/README.md` |
+
+Only one import in this repository changes:
+
+```diff
+-import { createMatcher } from "../libs/roution/src/roution.js";
++import { createMatcher } from "../libs/roution/js/src/roution.js";
+```
+
+The public API is unchanged, so the vendored `src/`, `tests/`, and `demo/`
+copies disappeared from the index and no downstream code needs changes beyond
+that one import.
 
 ## How a request is resolved
 
@@ -232,10 +321,12 @@ Templates use `{{ key }}` placeholders. Missing keys render as an empty string.
 ```text
 hashttp/
 ├── libs/
-│   └── roution/            # route matcher engine (createMatcher)
-│       ├── src/            # matcher implementation
-│       ├── tests/          # node:test unit tests
-│       └── README.md       # matcher API and usage
+│   └── roution/            # git submodule: route matcher engine (createMatcher)
+│       └── js/             # upstream JavaScript implementation, pinned to tag 1.0.5
+│           ├── src/        # matcher implementation (entry: js/src/roution.js)
+│           ├── tests/      # node:test unit tests
+│           ├── demo/       # roution's own demo
+│           └── README.md   # matcher API and usage
 ├── src/
 │   ├── hashttp.js           # hashttp serving engine
 │   └── README.md            # source documentation
@@ -326,8 +417,14 @@ node --test test/*.test.js
 | `test/server.test.js` | `createServerFromRoutes` over real HTTP requests on an ephemeral port: static vs. route precedence, the 404 fallback, transforms, `type`/`headers`, composed and streaming routes, and 500 responses. |
 | `test/static.test.js` | `createStaticFromRoutes` writing to a temporary directory, including async factories, transforms, and the custom `extension`. |
 
-`libs/roution` is a vendored copy of a separate project and is tested in its own
-repository, so it is not part of `npm test` here.
+`libs/roution` is a git submodule pinned to roution `1.0.5`, and it is tested
+in its own repository, so it is not part of `npm test` here. Run its own suite
+from inside the submodule if you need it:
+
+```bash
+git submodule update --init --recursive
+npm --prefix libs/roution/js test
+```
 
 The demo in `demo/` doubles as manual QA and as living documentation of every
 response shape. The tests cover what the demo cannot: they fail on their own.
@@ -335,15 +432,15 @@ response shape. The tests cover what the demo cannot: they fail on their own.
 ## The roution matcher
 
 The hashttp engine uses `createMatcher` from
-`libs/roution/src/roution.js` for route resolution. The matcher is framework
+`libs/roution/js/src/roution.js` for route resolution. The matcher is framework
 agnostic and runtime independent, and supports static lookup, dynamic segments,
 query parsing, and an optional `*` wildcard. See
-[`libs/roution/README.md`](libs/roution/README.md) for the full API, or the
+[`libs/roution/js/README.md`](libs/roution/js/README.md) for the full API, or the
 dedicated repository for deeper detail and cross-language ports:
 <https://github.com/dimaspandu/roution>.
 
 ```javascript
-import { createMatcher } from "./libs/roution/src/roution.js";
+import { createMatcher } from "./libs/roution/js/src/roution.js";
 
 const matcher = createMatcher({
   "/": "public/index.html",

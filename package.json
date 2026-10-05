@@ -1,10 +1,11 @@
 {
   "name": "hashttp",
-  "version": "1.9.1",
+  "version": "2.0.0",
   "description": "Minimal, dependency-free routing engine for mapping routes to files and resources",
   "type": "module",
   "main": "src/index.js",
   "scripts": {
+    "prepare": "git submodule update --init --recursive",
     "test": "node --test test/*.test.js",
     "demo": "node demo/server.js",
     "build": "node demo/build.js"

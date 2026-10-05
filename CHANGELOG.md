@@ -2,6 +2,41 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.0.0] - 2026-10-05
+### Changed
+- **Breaking:** `libs/roution` is no longer a copy of roution's files committed
+  into this repository. It is now a git submodule
+  (`https://github.com/dimaspandu/roution.git`) pinned to tag `1.0.5`
+  (commit `990e7189cc844a34b6b5dfa6ccd4e1dd5b54b5a9`), so the matcher tracks an
+  exact upstream commit instead of drifting as a copy, and this repository does
+  not grow when roution changes.
+- **Breaking:** the vendored `libs/roution/src/`, `libs/roution/tests/`,
+  `libs/roution/demo/`, `libs/roution/package.json`, and `libs/roution/README.md`
+  are removed from the index (16 files). Upstream restructured into a
+  multi-language monorepo, so the JavaScript implementation now lives under
+  `js/`: `libs/roution/src/roution.js` -> `libs/roution/js/src/roution.js`.
+- `src/hashttp.js` is the only import that changed:
+  `../libs/roution/src/roution.js` -> `../libs/roution/js/src/roution.js`. The
+  public API is unchanged, so no consumer code needs changing beyond deep imports
+  of the old `libs/roution/src/...` paths.
+- Added a `prepare` script (`git submodule update --init --recursive`) as a
+  safety net for anyone who runs an npm install or `npm publish`. Setup is
+  otherwise pure git: `git clone --recurse-submodules`, or
+  `git submodule update --init --recursive` on an existing clone. `npm install`
+  is not required and is not documented as a setup step.
+- README gained a "Setup (first clone)" section with the full old -> new path
+  mapping table and instructions for bumping the pinned commit.
+
+### Notes
+- The pinned upstream source was verified byte-identical (modulo CRLF) to the
+  previously vendored `src/` and `tests/`, so no local patch was dropped and no
+  `libs/roution.local.patch` is needed. The only local edit in the old copy was a
+  README relative-link fix (`../README.md` -> `../../README.md`), which upstream
+  no longer requires inside a submodule.
+- A fresh clone must init the submodule (`git clone --recurse-submodules`, or
+  `git submodule update --init --recursive`) before `npm test` /
+  `npm run build`, otherwise the import fails with `Cannot find module`.
+
 ## [1.9.1] - 2026-09-30
 ### Changed
 - `package.json` version is now `1.9.1`, so the published package version and

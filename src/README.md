@@ -120,8 +120,10 @@ head is written before any chunk is rendered, so only the first chunk is read.
 
 hashttp follows a three-layer architecture:
 
-1. **Matcher** (`libs/roution`) — resolves URL paths to route values using
-   static lookup, dynamic segments (`:name`), and optional wildcard (`*`).
+1. **Matcher** (`libs/roution`, a git submodule pinned to roution `1.0.5`) —
+   resolves URL paths to route values using static lookup, dynamic segments
+   (`:name`), and optional wildcard (`*`). Imported from
+   `libs/roution/js/src/roution.js`.
 2. **Engine** (`src/hashttp.js`) — orchestrates request handling: static file
    serving, route matching, template rendering, transforms, and fallback.
 3. **Templates** — uses `{{ key }}` placeholders with data from the `model`
