@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file.
   `{{if}}`, `{{else}}`, `{{range}}`, `{{ . }}`, and `{{ .name }}` / `{{ .price }}`.
 - `demo/server.js` and `demo/build.js` both register the `/items` route.
 - `demo/public/index.html` links to `/items`.
+- `demo/README.md` updated to document the Go-like template syntax and `/items`.
 
 ### Fixed
 - `lookup()` no longer throws when a placeholder key is `null` (e.g. a bare
