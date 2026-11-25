@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.0.1] - 2026-11-25
+
+### Added
+- Go-like template syntax in `renderTemplate`: `{{if}}` / `{{else}}` conditionals,
+  `{{range}}` iteration over arrays (current item exposed as `{{ . }}`), and
+  `{{ . }}` as the current context. Blocks may be nested.
+- Go-style field access: `{{ .title }}` resolves to `data.title` (falls back to
+  the literal `.title` key when present).
+- `{{ . }}` renders the whole context when it is not an object with a `.` key.
+- New demo route `/items` with template `demo/public/items.html` showcasing
+  `{{if}}`, `{{else}}`, `{{range}}`, `{{ . }}`, and `{{ .name }}` / `{{ .price }}`.
+- `demo/server.js` and `demo/build.js` both register the `/items` route.
+- `demo/public/index.html` links to `/items`.
+
+### Fixed
+- `lookup()` no longer throws when a placeholder key is `null` (e.g. a bare
+  `{{ if }}` without a condition) — missing keys render as an empty string.
+- Guard against `"." in data` when `data` is a primitive (string/number).
+
 ## [2.0.0] - 2026-10-05
 ### Changed
 - **Breaking:** `libs/roution` is no longer a copy of roution's files committed

@@ -64,6 +64,20 @@ const routes = {
       lang: query.lang || "en",
     },
   }),
+  // Go-like template demo: {{if}}, {{else}}, {{range}}, {{ . }}, {{ .name }}
+  "/items": {
+    target: "public/items.html",
+    model: {
+      title: "Items",
+      published: true,
+      tags: ["html", "template", "go-like"],
+      products: [
+        { name: "Widget", price: 9.99 },
+        { name: "Gadget", price: 19.5 },
+        { name: "Doodad", price: 4.25 },
+      ],
+    },
+  },
 };
 
 const paths = [
@@ -73,6 +87,7 @@ const paths = [
   "/composed",
   "/composed-stream",
   "/factory/anything",
+  "/items",
 ];
 
 async function main() {

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>{{ .title }}</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <h1>{{ .title }}</h1>
+
+  {{ if published }}
+  <p>This page is published.</p>
+  {{ else }}
+  <p>This page is a draft.</p>
+  {{ end }}
+
+  <h2>Tags</h2>
+  <ul>
+    {{ range tags }}
+    <li>{{ . }}</li>
+    {{ end }}
+  </ul>
+
+  <h2>Products</h2>
+  <ul>
+    {{ range products }}
+    <li>{{ .name }} — ${{ .price }}</li>
+    {{ end }}
+  </ul>
+
+  <p><a href="/">Back to home</a></p>
+</body>
+</html>

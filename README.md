@@ -308,12 +308,38 @@ Use `:name` placeholders (for example `:slug`). Captured values are available as
 
 ## Template syntax
 
-Templates use `{{ key }}` placeholders. Missing keys render as an empty string.
+Templates use `{{ key }}` placeholders for variable substitution. Missing keys render as an empty string. Go-style field access is supported via `{{ .key }}` (for example `{{ .title }}` resolves to `data.title`).
+
+Go-like control structures are also supported:
+
+- `{{ if key }}...{{ end }}` — conditional block
+- `{{ if key }}...{{ else }}...{{ end }}` — conditional with an else branch
+- `{{ range key }}...{{ end }}` — iterate over an array; `{{ . }}` is the current item
+- `{{ . }}` — the current context (the whole data object, or the current item inside `{{range}}`)
+
+Blocks may be nested.
 
 ```html
-<title>{{title}}</title>
-<h1>{{title}}</h1>
-<p>Slug: {{slug}}</p>
+<title>{{ .title }}</title>
+<h1>{{ .title }}</h1>
+
+{{ if published }}
+<p>This page is published.</p>
+{{ else }}
+<p>This page is a draft.</p>
+{{ end }}
+
+<ul>
+  {{ range tags }}
+  <li>{{ . }}</li>
+  {{ end }}
+</ul>
+
+<ul>
+  {{ range products }}
+  <li>{{ .name }} — ${{ .price }}</li>
+  {{ end }}
+</ul>
 ```
 
 ## Project structure
@@ -345,6 +371,8 @@ hashttp/
 │   │   ├── footer.html     # composed chunk ({{year}})
 │   │   ├── greetings.html  # composed chunk
 │   │   ├── section-item.html # composed chunk ({{content}})
+│   │   ├── items.html      # template for the /items route (Go-like syntax)
+│   │   ├── todo.html       # template for async fetch route
 │   │   └── articles/
 │   │       ├── index.html   # route "/articles" ({{title}})
 │   │       └── [slug].html  # route "/articles/:slug" ({{slug}}, {{title}})
@@ -394,6 +422,7 @@ Then open <http://localhost:7171/>. Try these paths:
 - `/composed-stream` — same composition streamed sequentially with per-chunk `delay`
 - `/streaming-async` — streaming composition with async `model` factories
 - `/factory/hello?lang=id` — route value as a callback using params and query
+- `/items` — Go-like template demo: `{{if}}`, `{{else}}`, `{{range}}`, `{{ . }}`
 - `/async-fetch/1` — async route callback fetching external data
 - `/data.json` — the JSON file, reformatted by a transform
 - `/style.min.css` — the same stylesheet, minified by a transform

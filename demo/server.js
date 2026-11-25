@@ -154,7 +154,6 @@ const routes = {
 
   // `transform` rewrites the file content on its way out. The target is read
   // and rendered as usual; only then does the transform get to change it.
-  //
   // `/data.json` is also a real file in demo/public, so this route only wins
   // because the server is started with `precedence: "routes"` below. Without
   // that option the static file would be served untouched.
@@ -176,6 +175,20 @@ const routes = {
     target: "public/greetings.html",
     transform: "greet-plain-text",
     type: "text/plain; charset=utf-8",
+  },
+  // Go-like template demo: {{if}}, {{else}}, {{range}}, {{ . }}, {{ .name }}
+  "/items": {
+    target: "public/items.html",
+    model: {
+      title: "Items",
+      published: true,
+      tags: ["html", "template", "go-like"],
+      products: [
+        { name: "Widget", price: 9.99 },
+        { name: "Gadget", price: 19.5 },
+        { name: "Doodad", price: 4.25 },
+      ],
+    },
   },
 };
 

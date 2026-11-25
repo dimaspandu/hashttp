@@ -27,11 +27,147 @@ export async function resolveModel(model, ctx) {
   return model || {};
 }
 
-// Substitute `{{ key }}` placeholders with values from the data object.
+// Render a template with Go-like control structures:
+//   {{ key }}        - variable substitution (data[key]; ".key" falls back to data[key.slice(1)])
+//   {{ . }}          - current context (the whole data object)
+//   {{ if key }}...{{ end }}        - conditional block
+//   {{ if key }}...{{ else }}...{{ end }} - conditional with else branch
+//   {{ range key }}...{{ end }}     - iterate over an array; "." is the current item
+// Missing variables render as an empty string. Blocks may be nested.
 export function renderTemplate(content, data) {
-  return content.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_, key) =>
-    key in data ? String(data[key]) : ""
-  );
+  return renderNode(parse(tokenize(content)), data);
+}
+
+const TAG_RE = /\{\{\s*([^}]+?)\s*\}\}/g;
+
+function tokenize(content) {
+  const tokens = [];
+  let lastIndex = 0;
+  let match;
+  while ((match = TAG_RE.exec(content)) !== null) {
+    if (match.index > lastIndex) {
+      tokens.push({ type: "text", value: content.slice(lastIndex, match.index) });
+    }
+    const body = match[1].trim();
+    const control = body.match(/^(if|range|else|end)\b(?:\s+(.*))?$/);
+    if (control) {
+      tokens.push({
+        type: "action",
+        action: control[1],
+        key: control[2] ? control[2].trim() : null,
+      });
+    } else {
+      tokens.push({ type: "var", key: body });
+    }
+    lastIndex = TAG_RE.lastIndex;
+  }
+  if (lastIndex < content.length) {
+    tokens.push({ type: "text", value: content.slice(lastIndex) });
+  }
+  return tokens;
+}
+
+function parse(tokens) {
+  const root = { type: "root", children: [] };
+  const stack = [{ node: root, alternate: false }];
+
+  for (const token of tokens) {
+    const top = stack[stack.length - 1];
+    const target = top.alternate ? top.node.alternate : top.node.children;
+
+    if (token.type === "text" || token.type === "var") {
+      target.push(token);
+    } else if (token.action === "if" || token.action === "range") {
+      const node = {
+        type: token.action,
+        test: token.key,
+        children: [],
+        alternate: [],
+      };
+      target.push(node);
+      stack.push({ node, alternate: false });
+    } else if (token.action === "else") {
+      if (top.node.type === "if") {
+        top.alternate = true;
+      }
+    } else if (token.action === "end") {
+      if (stack.length > 1) stack.pop();
+    }
+  }
+
+  return root;
+}
+
+function renderNode(node, data) {
+  let result = "";
+  for (const child of node.children) {
+    if (child.type === "text") {
+      result += child.value;
+    } else if (child.type === "var") {
+      result += String(lookup(child.key, data) ?? "");
+    } else if (child.type === "if") {
+      const branch = isTruthy(lookup(child.test, data))
+        ? child.children
+        : child.alternate;
+      result += renderNode({ type: "root", children: branch }, data);
+    } else if (child.type === "range") {
+      const list = lookup(child.test, data);
+      if (Array.isArray(list)) {
+        for (const item of list) {
+          result += renderNode(
+            { type: "root", children: child.children },
+            { ...data, ".": item }
+          );
+        }
+      }
+    }
+  }
+  return result;
+}
+
+function lookup(key, data) {
+  if (key === null || key === undefined) return undefined;
+  if (data === null || data === undefined) return undefined;
+  if (key === ".") {
+    if (typeof data === "object" && data !== null && "." in data) {
+      return data["."];
+    }
+    return data;
+  }
+  // Direct key lookup (e.g. "title")
+  if (key in data) return data[key];
+  // Look into the current range item (data["."]) for field access (e.g. "name")
+  const current = data["."];
+  if (
+    current !== null &&
+    current !== undefined &&
+    typeof current === "object" &&
+    !Array.isArray(current) &&
+    key in current
+  ) {
+    return current[key];
+  }
+  // Go-style field access: ".title" -> data.title
+  if (key.startsWith(".")) {
+    const field = key.slice(1);
+    // Check current range item first
+    if (
+      current !== null &&
+      current !== undefined &&
+      typeof current === "object" &&
+      !Array.isArray(current) &&
+      field in current
+    ) {
+      return current[field];
+    }
+    // Fall back to top-level data
+    return data[field];
+  }
+  return undefined;
+}
+
+function isTruthy(value) {
+  return value !== undefined && value !== null && value !== false && value !== "";
 }
 
 // Render a single route entry. An entry is either a plain file path (string)

@@ -39,6 +39,77 @@ test("renderTemplate leaves content without placeholders untouched", () => {
   assert.equal(renderTemplate(content, { title: "unused" }), content);
 });
 
+test("renderTemplate renders {{ if }} block when truthy", () => {
+  assert.equal(
+    renderTemplate("{{ if title }}yes{{ end }}", { title: "Hi" }),
+    "yes"
+  );
+});
+
+test("renderTemplate renders nothing for {{ if }} when falsy", () => {
+  assert.equal(renderTemplate("{{ if title }}yes{{ end }}", {}), "");
+});
+
+test("renderTemplate renders {{ else }} branch when {{ if }} is falsy", () => {
+  assert.equal(
+    renderTemplate("{{ if title }}yes{{ else }}no{{ end }}", {}),
+    "no"
+  );
+});
+
+test("renderTemplate renders {{ else }} branch when {{ if }} is truthy", () => {
+  assert.equal(
+    renderTemplate("{{ if title }}yes{{ else }}no{{ end }}", { title: "Hi" }),
+    "yes"
+  );
+});
+
+test("renderTemplate iterates with {{ range }} and exposes current item as {{ . }}", () => {
+  assert.equal(
+    renderTemplate("{{ range items }}{{.}}{{ end }}", { items: ["a", "b", "c"] }),
+    "abc"
+  );
+});
+
+test("renderTemplate accesses fields inside {{ range }}", () => {
+  assert.equal(
+    renderTemplate("{{ range people }}{{ name }};{{ end }}", {
+      people: [{ name: "A" }, { name: "B" }],
+    }),
+    "A;B;"
+  );
+});
+
+test("renderTemplate supports nested {{ if }} inside {{ range }}", () => {
+  assert.equal(
+    renderTemplate("{{ range items }}{{ if . }}x{{ end }}{{ end }}", {
+      items: ["a", "", "b"],
+    }),
+    "xx"
+  );
+});
+
+test("renderTemplate supports nested {{ range }}", () => {
+  assert.equal(
+    renderTemplate("{{ range groups }}{{ range . }}{{.}};{{ end }}{{ end }}", {
+      groups: [["a", "b"], ["c"]],
+    }),
+    "a;b;c;"
+  );
+});
+
+test("renderTemplate renders {{ . }} as the whole context", () => {
+  assert.equal(renderTemplate("{{ . }}", "plain"), "plain");
+});
+
+test("renderTemplate resolves .title via Go-style field access", () => {
+  assert.equal(renderTemplate("{{ .title }}", { title: "Hi" }), "Hi");
+});
+
+test("renderTemplate prefers literal .title key over Go-style fallback", () => {
+  assert.equal(renderTemplate("{{ .title }}", { ".title": "literal" }), "literal");
+});
+
 test("resolveModel returns a plain object unwrapped", async () => {
   const model = { title: "static" };
   assert.deepEqual(await resolveModel(model, ctx), model);
