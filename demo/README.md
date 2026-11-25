@@ -35,6 +35,7 @@ demo/dist/
 ├── composed.html
 ├── composed-stream.html
 ├── streaming-async.html
+├── items.html
 └── factory/
     └── anything.html
 ```
@@ -59,7 +60,10 @@ A plain string path serves the file directly with an auto-detected
 ### 2. Template (object with `target` and `model`)
 
 An object with `target` and `model` renders a template file, substituting
-`{{ key }}` placeholders with values from the model.
+`{{ key }}` placeholders with values from the model. Go-style field access
+(`{{ .key }}`) and control structures (`{{if}}`, `{{else}}`, `{{range}}`,
+`{{ . }}`) are also supported — see the `{{ .title }}` usage below and the
+`/items` route for a full example.
 
 ```javascript
 "/articles": {
@@ -434,6 +438,7 @@ demo/
     ├── footer.html      # composed chunk ({{year}})
     ├── greetings.html   # composed chunk, also served as text by /hello/:name
     ├── section-item.html  # composed chunk ({{content}})
+    ├── items.html         # template for the /items route (Go-like syntax)
     └── articles/
         ├── index.html   # route "/articles" ({{title}})
         └── [slug].html  # route "/articles/:slug" ({{slug}}, {{title}})
@@ -454,6 +459,7 @@ Then try these paths in your browser:
 - <http://localhost:7171/composed-stream> — same composition streamed sequentially with per-chunk `delay`
 - <http://localhost:7171/streaming-async> — streaming composition with async `model` factories
 - <http://localhost:7171/factory/hello?lang=id> — route value as a callback using params and query
+- <http://localhost:7171/items> — Go-like template demo: `{{if}}`, `{{else}}`, `{{range}}`, `{{ . }}`
 - <http://localhost:7171/async-fetch/1> — async route callback fetching external data
 - <http://localhost:7171/data.json> — the JSON file, reformatted by a transform
 - <http://localhost:7171/style.css> — the stylesheet, served as-is
