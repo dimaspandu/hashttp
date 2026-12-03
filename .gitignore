@@ -6,9 +6,24 @@ demo/dist/
 # AI agents / editors
 .kilo/
 .kilocode/
+.kiro/
 .opencode/
 .claude/
+.claude.md
 .cursor/
+.cursorrules
+.windsurf/
+.codeium/
+.codex/
+.devin/
+.replit/
+.sourcegraph/
+.tabnine/
+.qodo/
+.augment/
+.gemini/
+.roo/
+.cline/
 .aider*
 .continue/
 .agents/
