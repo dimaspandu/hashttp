@@ -1,6 +1,6 @@
 import path from "path";
 import { fileURLToPath } from "url";
-import { createServerFromRoutes } from "../src/hashttp.js";
+import { createServerFromRoutes, transformByExtension } from "../src/hashttp.js";
 
 const demoDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -30,6 +30,10 @@ const transforms = {
       .replace(/;}/g, "}")
       .replace(/\s+/g, " ")
       .trim(),
+
+  // Collapse whitespace in a JS file. Paired with the `transformByExtension`
+  // middleware below, every `.js` request is minified without a per-file route.
+  "minify-js": (content) => content.replace(/\s+/g, " ").trim(),
 
   // Turn an HTML chunk into a plain-text greeting. Shows an async transform
   // that uses route params, plus a `type` override so the `.html` target is
@@ -200,4 +204,9 @@ createServerFromRoutes(routes, {
   // so `/style.css` and every other existing file keep working.
   precedence: "routes",
   transforms,
+  // Global pre-processors: any request whose path ends in a mapped extension is
+  // transformed on the fly, regardless of whether a route names it. This is the
+  // "by extension" alternative to the per-route `/style.min.css` transform above.
+  // CSS is intentionally left out here — `/style.min.css` already demos that case.
+  middleware: [transformByExtension({ ".js": "minify-js" }, transforms)],
 });

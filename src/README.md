@@ -33,9 +33,17 @@ file without turning static serving off for everything else.
 | `fallback` | `string` | `"404.html"` | Fallback file when no route matches. |
 | `precedence` | `"static" \| "routes"` | `"static"` | Which resolver runs first. The other one still runs when the first finds nothing. |
 | `transforms` | `Object<string, Function>` | `{}` | Named transforms that routes may reference by name via `transform`. |
+| `middleware` | `Array<Function>` | `[]` | Request-level pre-processors run before static/route resolution. See below. |
 
 Any error thrown while resolving a route (model factory, transform, …) is
 logged and answered with a `500` response instead of leaving the request open.
+
+**Middleware.** Each entry is `(req, res, ctx) => …` with
+`ctx = { pathname, query, params, baseDir, publicDir }`. Return `false`/`undefined`
+to continue, `true` to stop (already answered), or `{ content, type?, headers? }`
+to have the engine write the response. The bundled
+`transformByExtension(map, transforms)` builds one that transforms any request
+whose pathname ends in a mapped extension (e.g. `.js`, `.css`) from `publicDir`.
 
 ### `createStaticFromRoutes(routes, paths, options)`
 

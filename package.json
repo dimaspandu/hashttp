@@ -1,6 +1,6 @@
 {
   "name": "hashttp",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Minimal, dependency-free routing engine for mapping routes to files and resources",
   "type": "module",
   "main": "src/index.js",

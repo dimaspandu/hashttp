@@ -300,6 +300,29 @@ every other existing file keep working in this demo.
 static file — such as `/style.min.css` — works with the default
 `precedence: "static"` too.
 
+### 12. `middleware` (process any file by extension)
+
+Per-route transforms like `/style.min.css` must be declared one by one. A
+`middleware` runs before routing and can transform **any** request by extension.
+The demo wires the bundled helper:
+
+```javascript
+import { transformByExtension } from "../src/hashttp.js";
+
+createServerFromRoutes(routes, {
+  // ...
+  transforms,
+  middleware: [transformByExtension({ ".js": "minify-js" }, transforms)],
+});
+```
+
+Now `/app.js` is minified on the fly just because of its extension, with no
+route entry for it. (CSS is left out on purpose: `/style.min.css` already demos
+the per-route transform.) A middleware returns `false` to fall through (so
+unmapped extensions and missing files still use the normal static/route
+pipeline), `true` to stop after answering, or `{ content, type?, headers? }` to
+have the engine write the response.
+
 ## Options
 
 `createServerFromRoutes` accepts an optional second argument for
@@ -314,6 +337,7 @@ configuration:
 | `fallback` | `string` | `"404.html"` | File served when no route or static file matches. Resolved relative to `publicDir`. |
 | `precedence` | `"static" \| "routes"` | `"static"` | Which resolver runs first. Both always run, so nothing becomes unreachable. The demo uses `"routes"`. |
 | `transforms` | `Object<string, Function>` | `{}` | Named transforms that route entries reference via `transform`. |
+| `middleware` | `Array<Function>` | `[]` | Request-level pre-processors run before static/route resolution. The demo uses `transformByExtension` to minify `.js` by extension. |
 
 ### Example with all options
 

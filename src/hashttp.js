@@ -232,6 +232,49 @@ export async function applyTransform(content, entry, ctx, transforms = {}) {
 }
 
 /**
+ * Build a middleware that transforms files by their extension, e.g.
+ * `transformByExtension({ ".js": "minify-js", ".css": "minify-css" }, transforms)`.
+ * For a request whose pathname ends in a mapped extension and that resolves to a
+ * real file inside `publicDir`, the file is read, passed through the named
+ * transform, and returned as `{ content, type }`. Every other request returns
+ * `false` so the normal static/route pipeline runs untouched.
+ *
+ * @param {Object<string, string>} map - Map of lowercase extension (e.g. ".js") to a transform name.
+ * @param {Object<string, Function>} [transforms] - Named transforms the map refers to.
+ * @returns {(req: import("http").IncomingMessage, res: import("http").ServerResponse, ctx: Object) => Promise<false|{content: string|Buffer, type: string}>}
+ */
+export function transformByExtension(map, transforms = {}) {
+  return async (req, res, ctx) => {
+    const ext = path.extname(ctx.pathname).toLowerCase();
+    const name = map[ext];
+    if (!name) return false;
+
+    const filePath = path.join(ctx.publicDir, ctx.pathname);
+    const resolved = path.resolve(filePath);
+    const withinPublic =
+      resolved === ctx.publicDir || resolved.startsWith(ctx.publicDir + path.sep);
+    if (!withinPublic) return false;
+
+    let stat;
+    try {
+      stat = await fs.promises.stat(filePath);
+    } catch {
+      return false;
+    }
+    if (!stat.isFile()) return false;
+
+    let content = await fs.promises.readFile(filePath, "utf8");
+    content = await applyTransform(
+      content,
+      { target: ctx.pathname, transform: name },
+      ctx,
+      transforms
+    );
+    return { content, type: contentType(filePath) };
+  };
+}
+
+/**
  * Create an HTTP server that resolves each request in three steps:
  *   1. Serve a matching static file from `publicDir` (path-traversal safe).
  *   2. Fall back to the route matcher (single file, composed chunks, or template).
@@ -250,6 +293,9 @@ export async function applyTransform(content, entry, ctx, transforms = {}) {
  * @param {string} [options.fallback] - Fallback file served when no route or static file matches (default: 404.html).
  * @param {"static"|"routes"} [options.precedence] - Which resolver runs first (default: "static").
  * @param {Object<string, Function>} [options.transforms] - Named transforms that routes may reference by name.
+ * @param {Array<Function>} [options.middleware] - Request-level pre-processors run before static/route
+ *   resolution. Each receives `(req, res, ctx)` and returns `false`/`undefined` to continue, `true` to
+ *   stop (it already answered), or `{ content, type?, headers? }` to have the engine write the response.
  * @returns {import("http").Server}
  */
 export function createServerFromRoutes(routes, options = {}) {
@@ -261,6 +307,7 @@ export function createServerFromRoutes(routes, options = {}) {
     fallback = "404.html",
     precedence = "static",
     transforms = {},
+    middleware = [],
   } = options;
 
   const matcher = createMatcher(routes);
@@ -369,6 +416,30 @@ export function createServerFromRoutes(routes, options = {}) {
       const requestUrl = new URL(req.url, `http://${req.headers.host}`);
       const requestPath = requestUrl.pathname;
       const query = Object.fromEntries(requestUrl.searchParams);
+
+      // 0. Run request-level middleware before any resolution. A middleware may
+      //    continue the pipeline (return false/undefined), stop it (return true
+      //    after answering itself), or return a `{ content, type?, headers? }`
+      //    object that the engine writes. With no middleware this loop is a no-op.
+      for (const mw of middleware) {
+        const result = await mw(req, res, {
+          pathname: requestPath,
+          query,
+          params: {},
+          baseDir,
+          publicDir,
+        });
+        if (result === true) return;
+        if (result && typeof result === "object") {
+          res.writeHead(200, {
+            "Content-Type": result.type || "application/octet-stream",
+            "Access-Control-Allow-Origin": "*",
+            ...(result.headers),
+          });
+          res.end(result.content);
+          return;
+        }
+      }
 
       // Whichever resolver runs first, the other one still gets its turn when
       // the first finds nothing, so nothing becomes unreachable.

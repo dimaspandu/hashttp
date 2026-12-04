@@ -8,13 +8,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "path";
 import { fileURLToPath } from "url";
-import { createServerFromRoutes } from "../src/hashttp.js";
+import { createServerFromRoutes, transformByExtension } from "../src/hashttp.js";
 
 const fixturesDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures");
 
 const transforms = {
   "pretty-json": (content) => JSON.stringify(JSON.parse(content), null, 2),
   "shout": (content) => content.trim().toUpperCase(),
+  "minify-js": (content) => content.replace(/\s+/g, " ").trim(),
   "boom": () => {
     throw new Error("transform exploded");
   },
@@ -158,4 +159,43 @@ test("an unregistered transform name answers with 500", async (t) => {
   const base = await boot(t);
   const res = await fetch(`${base}/unknown-transform`);
   assert.equal(res.status, 500);
+});
+
+test("middleware can short-circuit with its own response", async (t) => {
+  const base = await boot(t, {
+    middleware: [
+      (req, res, ctx) => (ctx.pathname === "/blocked" ? { content: "nope", type: "text/plain" } : false),
+    ],
+  });
+  const res = await fetch(`${base}/blocked`);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "text/plain");
+  assert.equal(await res.text(), "nope");
+});
+
+test("middleware returning false leaves the normal pipeline intact", async (t) => {
+  const base = await boot(t, { middleware: [() => false] });
+  const res = await fetch(`${base}/style.css`);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "text/css");
+});
+
+test("transformByExtension minifies a matching file by extension", async (t) => {
+  const base = await boot(t, {
+    middleware: [transformByExtension({ ".js": "minify-js" }, transforms)],
+  });
+  const res = await fetch(`${base}/app.js`);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "application/javascript");
+  const body = await res.text();
+  assert.equal(body, "function add ( a , b ) { return a + b ; }");
+});
+
+test("transformByExtension ignores unmapped extensions", async (t) => {
+  const base = await boot(t, {
+    middleware: [transformByExtension({ ".js": "minify-js" }, transforms)],
+  });
+  const res = await fetch(`${base}/style.css`);
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /color: #111;/);
 });

@@ -519,6 +519,35 @@ configuration:
 | `precedence` | `"static" \| "routes"` | `"static"` | Which resolver runs first. Both always run; this only decides who goes first, so `"routes"` lets a route take over a path that also exists in `publicDir`. |
 | `transforms` | `Object<string, Function>` | `{}` | Named transforms that route entries reference via `transform`. |
 
+### Middleware
+
+`middleware` is a list of request-level pre-processors that run **before** the
+static and route resolvers. Each is `(req, res, ctx) => …` where `ctx` is
+`{ pathname, query, params, baseDir, publicDir }`, and returns:
+
+- `false` / `undefined` — continue to the normal pipeline;
+- `true` — stop; the middleware already answered the response;
+- `{ content, type?, headers? }` — the engine writes that response and stops.
+
+With no middleware the loop is a no-op, so existing behaviour is unchanged.
+
+The bundled `transformByExtension` helper covers the common "process any file
+with a given extension" case without a per-file route:
+
+```javascript
+import { createServerFromRoutes, transformByExtension } from "hashttp";
+
+createServerFromRoutes(routes, {
+  baseDir: import.meta.dirname,
+  transforms,
+  middleware: [transformByExtension({ ".js": "minify-js", ".css": "minify-css" }, transforms)],
+});
+```
+
+Any request whose path ends in a mapped extension and resolves to a real file in
+`publicDir` is read, passed through the named transform, and returned; every
+other request falls through untouched.
+
 ### Custom fallback
 
 Set `fallback` to a different file name (relative to `publicDir`) to

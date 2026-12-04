@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+## [2.1.0] - 2026-12-04
+
+### Added
+- `middleware` option on `createServerFromRoutes`: an array of request-level
+  pre-processors run before static/route resolution. Each `(req, res, ctx)`
+  returns `false`/`undefined` to continue, `true` to stop (already answered), or
+  `{ content, type?, headers? }` to have the engine write the response. Defaults
+  to `[]`, so existing behaviour is unchanged.
+- `transformByExtension(map, transforms)` helper that builds a middleware
+  transforming any request whose pathname ends in a mapped extension (e.g.
+  `.js`, `.css`) by reading the file from `publicDir`, applying the named
+  transform, and returning it — the "by extension" alternative to per-route
+  transforms.
+- `demo/server.js` now registers `transformByExtension({ ".js": "minify-js" })`
+  and serves `demo/public/app.js` to demo it.
+- Tests for middleware short-circuiting, pass-through, and
+  `transformByExtension` in `test/server.test.js`.
+
+### Changed
+- `libs/roution` submodule bumped from `1.0.5` to `1.1.0` (drops the Go, Dart,
+  and Rust ports and tunes matching performance). The public API is unchanged, so
+  no consumer code needs changes.
+
 ## [2.0.1] - 2026-11-25
 
 ### Added
