@@ -334,6 +334,63 @@ middleware: [
 ],
 ```
 
+### 13. `.jsx` transpiled to `elementBuilder(...)` on the fly
+
+The middleware can rewrite a file's body entirely. Any `.jsx` request is run
+through a naive JSX transform and served as a real JavaScript module:
+
+```javascript
+import compileJSX from "./jsx-transform.js";
+
+transforms["jsx"] = (content) => compileJSX(content, "elementBuilder");
+
+middleware: [
+  transformByExtension(
+    {
+      ".js": "minify-js",
+      ".jsx": { transform: "jsx", type: "text/javascript" },
+    },
+    transforms
+  ),
+];
+```
+
+`demo/public/greeting.jsx` imports the factory and holds the JSX source:
+
+```jsx
+import elementBuilder from "./elementBuilder.js";
+
+export default function Greeting({ name }) {
+  return (
+    <h1 class="greeting">
+      Hello, {name}!
+    </h1>
+  );
+}
+```
+
+When the browser requests `/greeting.jsx`, the transform rewrites the JSX and
+serves this instead:
+
+```js
+import elementBuilder from "./elementBuilder.js";
+
+export default function Greeting({ name }) {
+  return (
+    elementBuilder("h1", { "class": "greeting" }, "Hello,", name, "!")
+  );
+}
+```
+
+`demo/public/main.js` imports the `.jsx` path like any module and renders into
+`#app`:
+
+```javascript
+import Greeting from "./greeting.jsx";
+
+document.querySelector("#app").append(Greeting({ name: "hashttp" }));
+```
+
 ## Options
 
 `createServerFromRoutes` accepts an optional second argument for
@@ -348,7 +405,7 @@ configuration:
 | `fallback` | `string` | `"404.html"` | File served when no route or static file matches. Resolved relative to `publicDir`. |
 | `precedence` | `"static" \| "routes"` | `"static"` | Which resolver runs first. Both always run, so nothing becomes unreachable. The demo uses `"routes"`. |
 | `transforms` | `Object<string, Function>` | `{}` | Named transforms that route entries reference via `transform`. |
-| `middleware` | `Array<Function>` | `[]` | Request-level pre-processors run before static/route resolution. The demo uses `transformByExtension` to minify `.js` by extension. |
+| `middleware` | `Array<Function>` | `[]` | Request-level pre-processors run before static/route resolution. The demo uses `transformByExtension` to minify `.js` and serve `.jsx` as a module by extension. |
 
 ### Example with all options
 
@@ -459,6 +516,7 @@ project/
 demo/
 ├── server.js            # demo server: routes + createServerFromRoutes
 ├── build.js             # static HTML generator
+├── jsx-transform.js     # compileJSX: JSX -> elementBuilder(...) compiler
 ├── README.md            # this file
 ├── dist/              # generated static files (output of build.js)
 └── public/              # static files served by the demo
@@ -466,6 +524,10 @@ demo/
     ├── 404.html         # fallback page
     ├── custom-404.html  # custom fallback used in demo/server.js
     ├── style.css        # static CSS, also minified by /style.min.css
+    ├── app.js           # static JS, minified by the middleware (by extension)
+    ├── elementBuilder.js  # JSX factory imported by greeting.jsx
+    ├── greeting.jsx     # on-disk JSX source, transpiled by the middleware
+    ├── main.js          # module that imports ./greeting.jsx and renders #app
     ├── data.json        # static JSON, reshaped by /data.json
     ├── factory.html     # template for the factory route
     ├── todo.html        # template for async fetch route
@@ -499,5 +561,7 @@ Then try these paths in your browser:
 - <http://localhost:7171/data.json> — the JSON file, reformatted by a transform
 - <http://localhost:7171/style.css> — the stylesheet, served as-is
 - <http://localhost:7171/style.min.css> — the same stylesheet, minified by a transform
+- <http://localhost:7171/app.js> — a script minified by the middleware (by extension)
+- <http://localhost:7171/greeting.jsx> — JSX transpiled to `elementBuilder(...)` and served as a JS module
 - <http://localhost:7171/hello/hashttp> — an HTML chunk turned into plain text by a transform
 - <http://localhost:7171/missing-route> — fallback `404.html` (or custom fallback if configured)

@@ -34,6 +34,11 @@
       <pre id="json-output">Loading...</pre>
     </section>
 
+    <section>
+      <h2>Rendered from <code>/greeting.jsx</code> (served as the elementBuilder factory)</h2>
+      <div id="app"></div>
+    </section>
+
     <script>
       fetch('/data.json')
         .then((res) => res.json())
@@ -44,5 +49,6 @@
           document.getElementById('json-output').textContent = 'Failed to load /data.json';
         });
     </script>
+    <script type="module" src="/main.js"></script>
   </body>
 </html>

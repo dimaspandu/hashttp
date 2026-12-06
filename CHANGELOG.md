@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-06
+
+### Added
+- Demo: `.jsx` example served by the `transformByExtension` middleware. Any
+  `.jsx` request (e.g. `greeting.jsx`) is compiled by `compileJSX`
+  (`demo/jsx-transform.js`) into `elementBuilder(...)` calls and served as a
+  `text/javascript` module, which `main.js` imports and renders into the page.
+
+### Fixed
+- Demo: use block comments in files minified by the `minify-js` middleware
+  (`app.js`, `elementBuilder.js`) so collapsing to a single line stays valid.
+
 ## [2.1.1] - 2026-12-06
 
 ### Added

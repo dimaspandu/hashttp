@@ -1,6 +1,7 @@
 import path from "path";
 import { fileURLToPath } from "url";
 import { createServerFromRoutes, transformByExtension } from "../src/hashttp.js";
+import compileJSX from "./jsx-transform.js";
 
 const demoDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -34,6 +35,15 @@ const transforms = {
   // Collapse whitespace in a JS file. Paired with the `transformByExtension`
   // middleware below, every `.js` request is minified without a per-file route.
   "minify-js": (content) => content.replace(/\s+/g, " ").trim(),
+
+  // Rewrite JSX into elementBuilder(...) calls. The browser cannot run JSX, so
+  // the middleware runs any `.jsx` request through this transform and serves the
+  // result as a JavaScript module; `main.js` imports the `.jsx` path and gets a
+  // normal component back.
+  "jsx": (content) => compileJSX(content, {
+    jsx: "elementBuilder",
+    jsxFrag: "elementBuilder.fragment",
+  }),
 
   // Turn an HTML chunk into a plain-text greeting. Shows an async transform
   // that uses route params, plus a `type` override so the `.html` target is
@@ -208,7 +218,15 @@ createServerFromRoutes(routes, {
   // transformed on the fly, regardless of whether a route names it. This is the
   // "by extension" alternative to the per-route `/style.min.css` transform above.
   // CSS is intentionally left out here — `/style.min.css` already demos that case.
-  // A map value may also be `{ transform, type? }` to override the Content-Type,
-  // e.g. `{ ".js": { transform: "minify-js", type: "text/plain; charset=utf-8" } }`.
-  middleware: [transformByExtension({ ".js": "minify-js" }, transforms)],
+  // A map value may also be `{ transform, type? }` to override the Content-Type.
+  // `.jsx` is served as a real JavaScript module so `main.js` can import it.
+  middleware: [
+    transformByExtension(
+      {
+        ".js": "minify-js",
+        ".jsx": { transform: "jsx", type: "text/javascript" },
+      },
+      transforms
+    ),
+  ],
 });
