@@ -548,6 +548,18 @@ Any request whose path ends in a mapped extension and resolves to a real file in
 `publicDir` is read, passed through the named transform, and returned; every
 other request falls through untouched.
 
+A map value may be a transform name (string) or an object `{ transform, type? }`
+to override the auto-detected `Content-Type`:
+
+```javascript
+middleware: [
+  transformByExtension(
+    { ".js": { transform: "minify-js", type: "text/plain; charset=utf-8" } },
+    transforms
+  ),
+],
+```
+
 ### Custom fallback
 
 Set `fallback` to a different file name (relative to `publicDir`) to

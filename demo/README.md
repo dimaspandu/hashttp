@@ -323,6 +323,17 @@ unmapped extensions and missing files still use the normal static/route
 pipeline), `true` to stop after answering, or `{ content, type?, headers? }` to
 have the engine write the response.
 
+A map value may also be an object to override the Content-Type:
+
+```javascript
+middleware: [
+  transformByExtension(
+    { ".js": { transform: "minify-js", type: "text/plain; charset=utf-8" } },
+    transforms
+  ),
+],
+```
+
 ## Options
 
 `createServerFromRoutes` accepts an optional second argument for

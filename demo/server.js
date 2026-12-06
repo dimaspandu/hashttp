@@ -208,5 +208,7 @@ createServerFromRoutes(routes, {
   // transformed on the fly, regardless of whether a route names it. This is the
   // "by extension" alternative to the per-route `/style.min.css` transform above.
   // CSS is intentionally left out here — `/style.min.css` already demos that case.
+  // A map value may also be `{ transform, type? }` to override the Content-Type,
+  // e.g. `{ ".js": { transform: "minify-js", type: "text/plain; charset=utf-8" } }`.
   middleware: [transformByExtension({ ".js": "minify-js" }, transforms)],
 });

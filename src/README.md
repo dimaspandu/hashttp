@@ -44,6 +44,8 @@ to continue, `true` to stop (already answered), or `{ content, type?, headers? }
 to have the engine write the response. The bundled
 `transformByExtension(map, transforms)` builds one that transforms any request
 whose pathname ends in a mapped extension (e.g. `.js`, `.css`) from `publicDir`.
+A map value is a transform name (string) or `{ transform, type? }` to override the
+auto-detected Content-Type.
 
 ### `createStaticFromRoutes(routes, paths, options)`
 

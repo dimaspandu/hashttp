@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-06
+
+### Added
+- `transformByExtension` map values may now be a `{ transform, type? }` object to
+  override the auto-detected Content-Type (the plain string form is unchanged).
+
 ## [2.1.0] - 2026-12-04
 
 ### Added

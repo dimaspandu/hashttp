@@ -199,3 +199,15 @@ test("transformByExtension ignores unmapped extensions", async (t) => {
   assert.equal(res.status, 200);
   assert.match(await res.text(), /color: #111;/);
 });
+
+test("transformByExtension accepts a { transform, type } entry to override type", async (t) => {
+  const base = await boot(t, {
+    middleware: [
+      transformByExtension({ ".js": { transform: "minify-js", type: "text/plain; charset=utf-8" } }, transforms),
+    ],
+  });
+  const res = await fetch(`${base}/app.js`);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "text/plain; charset=utf-8");
+  assert.equal(await res.text(), "function add ( a , b ) { return a + b ; }");
+});

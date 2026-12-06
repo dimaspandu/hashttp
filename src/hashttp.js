@@ -239,15 +239,22 @@ export async function applyTransform(content, entry, ctx, transforms = {}) {
  * transform, and returned as `{ content, type }`. Every other request returns
  * `false` so the normal static/route pipeline runs untouched.
  *
- * @param {Object<string, string>} map - Map of lowercase extension (e.g. ".js") to a transform name.
+ * A map value may be a transform name (string) or an object
+ * `{ transform, type? }` to override the auto-detected Content-Type:
+ *   { ".js": { transform: "minify-js", type: "text/plain; charset=utf-8" } }
+ *
+ * @param {Object<string, string|{transform: string, type?: string}>} map - Map of lowercase extension (e.g. ".js") to a transform name or `{ transform, type? }`.
  * @param {Object<string, Function>} [transforms] - Named transforms the map refers to.
  * @returns {(req: import("http").IncomingMessage, res: import("http").ServerResponse, ctx: Object) => Promise<false|{content: string|Buffer, type: string}>}
  */
 export function transformByExtension(map, transforms = {}) {
   return async (req, res, ctx) => {
     const ext = path.extname(ctx.pathname).toLowerCase();
-    const name = map[ext];
-    if (!name) return false;
+    const entry = map[ext];
+    if (!entry) return false;
+
+    const name = typeof entry === "string" ? entry : entry.transform;
+    const type = typeof entry === "string" ? undefined : entry.type;
 
     const filePath = path.join(ctx.publicDir, ctx.pathname);
     const resolved = path.resolve(filePath);
@@ -270,7 +277,7 @@ export function transformByExtension(map, transforms = {}) {
       ctx,
       transforms
     );
-    return { content, type: contentType(filePath) };
+    return { content, type: type || contentType(filePath) };
   };
 }
 
